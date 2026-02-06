@@ -1,0 +1,42 @@
+{
+  "kind": "feature_evidence_report",
+  "features": [
+    {
+      "featureId": "feature-add-a-react-query-mutation-hook-in-the-existing-admin-users-feature-module-to-update-an-admin-user-s-status-active-inactive-via-the-backend-actor-and-invalidate-refetch-the-existing-adminusers-query-after-a-successful-status-update-so-the-list-reflects-changes-immediately",
+      "featureTitle": "Add a React Query mutation hook in the existing Admin Users feature module to update an Admin User’s Status (Active/Inactive) via the backend actor, and invalidate/refetch the existing ['adminUsers'] query after a successful status update so the list reflects changes immediately.",
+      "files": [
+        "frontend/src/features/adminUsers/index.ts",
+        "frontend/src/features/adminUsers/useAdminUsers.ts"
+      ],
+      "components": [
+        "core-infrastructure@1.0.2",
+        "shadcn-ui@1.0.0",
+        "build-template-react@1.0.0",
+        "initial-app@1.0.0",
+        "github-export-icp-cli@1.0.0"
+      ],
+      "testIds": [
+        "REQ-66"
+      ],
+      "confidence": "high"
+    },
+    {
+      "featureId": "feature-update-frontend-src-pages-adminuserspage-tsx-to-allow-toggling-each-admin-user-s-status-between-active-and-inactive-directly-in-the-admin-users-table-saving-the-change-via-the-new-mutation-hook-and-showing-clear-english-loading-success-error-feedback-keep-existing-login-flow-unchanged-and-do-not-block-any-page-or-api",
+      "featureTitle": "Update `frontend/src/pages/AdminUsersPage.tsx` to allow toggling each Admin User’s Status between Active and Inactive directly in the Admin Users table, saving the change via the new mutation hook and showing clear English loading/success/error feedback; keep existing login flow unchanged and do not block any page or API.",
+      "files": [
+        "frontend/src/pages/AdminUsersPage.tsx"
+      ],
+      "components": [
+        "core-infrastructure@1.0.2",
+        "shadcn-ui@1.0.0",
+        "build-template-react@1.0.0",
+        "initial-app@1.0.0",
+        "github-export-icp-cli@1.0.0"
+      ],
+      "testIds": [
+        "REQ-67"
+      ],
+      "confidence": "high"
+    }
+  ]
+}

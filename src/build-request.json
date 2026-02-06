@@ -1,0 +1,97 @@
+{
+  "kind": "build_request",
+  "title": "Add Admin User Active/Inactive toggle with persistence and immediate list refresh",
+  "priority": "normal",
+  "requirements": [
+    {
+      "id": "REQ-65",
+      "text": "Extend the Motoko backend admin-users APIs to support updating an existing Admin User’s Status (Active/Inactive) and persist the change in canister state, without adding any authorization/permission enforcement.",
+      "target": "backend",
+      "source": {
+        "messageIds": [
+          "msg-1"
+        ],
+        "quotes": [
+          "Add the ability to activate or deactivate admin users.\n\nRequirements:\n- On Admin Users list, allow SuperAdmin to toggle user status:\n  - Active / Inactive\n- Save the updated status in the database\n- Status change should reflect immediately in the list\n\nImportant rules:\n- Do NOT block login\n- Do NOT block any page or API\n- Do NOT enforce permissions\n- Status is for future use only"
+        ]
+      },
+      "acceptanceCriteria": [
+        "A new backend method exists to update an AdminUser status by email (Active/Inactive).",
+        "The update persists in canister state (survives page reload).",
+        "If the provided email does not exist in adminUsers storage, the backend returns a clear error (trap) rather than silently creating a record.",
+        "No new auth gates, permission checks, or role enforcement are added in backend methods."
+      ]
+    },
+    {
+      "id": "REQ-66",
+      "text": "Add a React Query mutation hook in the existing Admin Users feature module to update an Admin User’s Status (Active/Inactive) via the backend actor, and invalidate/refetch the existing ['adminUsers'] query after a successful status update so the list reflects changes immediately.",
+      "target": "frontend",
+      "source": {
+        "messageIds": [
+          "msg-1"
+        ],
+        "quotes": [
+          "Status change should reflect immediately in the list"
+        ]
+      },
+      "acceptanceCriteria": [
+        "A new hook (in the existing `frontend/src/features/adminUsers/useAdminUsers.ts` module) calls the backend status-update API and handles the 'actor not initialized' case consistently with existing hooks.",
+        "On success, the hook invalidates/refetches `['adminUsers']` so the table updates immediately.",
+        "On error, the hook exposes the error for UI display (no console-only feedback)."
+      ]
+    },
+    {
+      "id": "REQ-67",
+      "text": "Update `frontend/src/pages/AdminUsersPage.tsx` to allow toggling each Admin User’s Status between Active and Inactive directly in the Admin Users table, saving the change via the new mutation hook and showing clear English loading/success/error feedback; keep existing login flow unchanged and do not block any page or API.",
+      "target": "frontend",
+      "source": {
+        "messageIds": [
+          "msg-1"
+        ],
+        "quotes": [
+          "On Admin Users list, allow SuperAdmin to toggle user status:\n  - Active / Inactive",
+          "Do NOT block login",
+          "Do NOT block any page or API",
+          "Do NOT enforce permissions",
+          "Status is for future use only"
+        ]
+      },
+      "acceptanceCriteria": [
+        "Each row in the Admin Users table includes a simple, clear UI control to change status (Active/Inactive).",
+        "When a status change is submitted, the UI shows a loading state for that action (e.g., disabled control and/or spinner) until the mutation completes.",
+        "On success, the UI shows an English confirmation message (e.g., “Status updated successfully.”) and the table reflects the persisted status immediately after the query refresh.",
+        "On failure, the UI shows an English error message in-page (not only console logs).",
+        "The page includes clear English text indicating status is for future use only and does not affect access (login/pages/APIs remain unaffected).",
+        "No new permission enforcement is introduced (do not block or restrict toggling based on role in a way that affects access to any page/API)."
+      ]
+    }
+  ],
+  "constraints": [
+    "Do not rewrite or refactor unrelated code; make minimal, targeted changes only.",
+    "Do not block login.",
+    "Do not block any page or backend API.",
+    "Do not enforce permissions/authorization; status is for future use only.",
+    "Keep the existing single-actor backend architecture (all logic in `backend/main.mo`).",
+    "Use English for all user-facing UI text."
+  ],
+  "nonGoals": [
+    "Adding any access control based on Admin User status (no routing restrictions, no API denial, no UI gating).",
+    "Changing the authentication flow (Internet Identity / Google login/logout).",
+    "Adding new roles, changing the existing role list, or adding role-based navigation hiding.",
+    "Adding audit logs, notifications, email invites, or any external integrations."
+  ],
+  "imageRequirements": {
+    "required": [],
+    "edits": []
+  },
+  "userProfileUpdate": {
+    "goalsToAdd": [],
+    "goalsToRemove": [],
+    "preferencesToAdd": [],
+    "preferencesToRemove": [],
+    "miscToAdd": [],
+    "miscToRemove": [],
+    "fieldsToSet": {},
+    "fieldsToDelete": []
+  }
+}

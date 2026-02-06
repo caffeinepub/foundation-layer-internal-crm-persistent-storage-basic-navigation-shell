@@ -1,0 +1,703 @@
+{
+  "schemaVersion": "1.0.0",
+  "projectStateVersion": 29,
+  "summary": "Extend the existing foundation-layer internal CRM web application by adding Lead Management plus per-lead workflows/trackers (Calling Workflow, Medical Report + Webinar Tracking, and Consultancy + Payment Tracking fields), plus a simple Dashboard page with numeric conversion counts computed from existing lead data; add simple authentication using Google login/logout only (identify users by Google email, store email in session, show a login screen when logged out, and allow full CRM access after login); add non-blocking user roles (SAFE MODE) associated to logged-in users by email, stored in the database, and displayed in the UI—without restricting access, hiding menus, or blocking API calls; convert Admin Users from a placeholder/static display to real persisted Admin Users stored in the database (Email, Role, Status Active/Inactive) and automatically ensure the currently logged-in Google email exists as a SuperAdmin user if missing; allow SuperAdmin to add new Admin Users via a simple Add User form (Email + Role) that saves to the database with Status=Active and refreshes the list immediately; additionally allow SuperAdmin to activate/deactivate Admin Users (toggle Active/Inactive) with immediate persistence and list refresh; still keep automation, file uploads, payment gateway integration, and validation complexity out of scope; do not rewrite or refactor existing code.",
+  "architectural_notes": [
+    "App should provide an extendable base structure with simple web UI, persistent database, and placeholder navigation (header + menu).",
+    "Do not rewrite or refactor existing foundation code; extend incrementally.",
+    "Lead Management scope: Lead fields = Full Name, Mobile Number, Email, City, Created Date (auto-generated).",
+    "Lead features required: Add New Lead form, list all leads in a table, edit existing lead details.",
+    "Ensure Lead data is saved in the persistent database and survives reloads/upgrades.",
+    "Calling Workflow scope: add editable calling fields to each Lead (First Call Status, First Call Date, Caller Name, Call Notes) shown in lead edit view and persisted; no automation, no permissions, keep UI simple; no rewrite/refactor.",
+    "Medical & Webinar Tracking scope: add per-lead fields (Report Form Sent Yes/No, Reports Received Yes/No, Medical Review Status Pending/Completed, Webinar Date, Webinar Attendance Attended/Missed) editable in lead edit view, persisted; no file upload, no automation, no permissions; keep UI simple; do not rewrite/refactor.",
+    "Consultancy & Payment Tracking scope: add per-lead fields (Consultancy Booked Yes/No, Slot Date & Time, Consulting Expert Name, Payment Status Paid/Pending, Payment Amount default 500) editable in lead edit view, persisted; no payment gateway, no automation, no permissions; keep UI simple/consistent; do not rewrite/refactor.",
+    "Deployment constraint: retry deployment using the existing generated code and existing persistent storage; do not regenerate code, do not modify features, and do not reset the database.",
+    "Authentication scope: add Google-based login + logout only; identify users by Google email; store logged-in user email in session; if not logged in show a login screen; after login allow access to the CRM; do not add email+password login; do not add roles/permissions yet; do not restrict pages after login; keep auth simple and safe; do not rewrite/refactor existing code."
+  ],
+  "known_issues": [
+    "Deployment failed (snag during deployment); code and database generation succeeded, so issue is isolated to deployment step.",
+    "Backend canister stopped causing getAllLeads/dashboard counts (and other API calls) to fail until canister is resumed/started; do not regenerate code, reset DB, or redeploy."
+  ],
+  "isFixRequest": false,
+  "existing_features": [
+    {
+      "id": "feature-create-the-base-frontend-application-shell-with-a-simple-navigation-layout-a-header-and-a-left-side-menu-placeholders-are-fine-with-routes-for-home-leads-placeholder-calls-placeholder-and-settings-placeholder",
+      "title": "Create the base frontend application shell with a simple navigation layout: a header and a left-side menu (placeholders are fine) with routes for Home, Leads (placeholder), Calls (placeholder), and Settings (placeholder).",
+      "reqIds": [
+        "REQ-1"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-connect-the-frontend-to-the-backend-persistence-layer-add-a-simple-ui-page-e-g-settings-that-lets-users-create-view-edit-and-delete-the-persisted-generic-entries-using-react-query-for-loading-mutations-and-clear-loading-error-states",
+      "title": "Connect the frontend to the backend persistence layer: add a simple UI page (e.g., Settings) that lets users create, view, edit, and delete the persisted generic entries, using React Query for loading/mutations and clear loading/error states.",
+      "reqIds": [
+        "REQ-3"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-apply-a-coherent-distinct-visual-theme-to-the-foundation-ui-colors-typography-spacing-and-component-styling-and-use-it-consistently-across-the-header-menu-and-placeholder-pages-do-not-use-a-blue-purple-primary-palette",
+      "title": "Apply a coherent, distinct visual theme to the foundation UI (colors, typography, spacing, and component styling) and use it consistently across the header, menu, and placeholder pages. Do not use a blue/purple primary palette.",
+      "reqIds": [
+        "REQ-4"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-add-a-clear-user-visible-confirmation-on-the-home-page-that-the-foundation-layer-is-ready-english-text-and-include-a-brief-list-of-what-is-included-navigation-shell-persistent-storage-demo-and-what-is-explicitly-out-of-scope-auth-dashboard-automation-lead-logic",
+      "title": "Add a clear, user-visible confirmation on the Home page that the foundation layer is ready (English text), and include a brief list of what is included (navigation shell + persistent storage demo) and what is explicitly out of scope (auth, dashboard, automation, lead logic).",
+      "reqIds": [
+        "REQ-5"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-replace-the-current-leads-placeholder-screen-with-a-functional-lead-management-page-at-route-leads-without-changing-the-overall-app-shell-navigation-structure-the-leads-page-must-provide-an-add-new-lead-form-with-inputs-for-full-name-mobile-number-email-city-a-table-that-lists-all-leads-with-columns-full-name-mobile-number-email-city-created-date-an-edit-flow-that-lets-a-user-update-an-existing-lead-s-details-no-status-fields-no-calling-fields-ui-must-remain-simple-and-clean-and-consistent-with-the-existing-theme",
+      "title": "Replace the current Leads placeholder screen with a functional Lead Management page at route /leads, without changing the overall app shell navigation structure.\n\nThe Leads page must provide:\n- An “Add New Lead” form with inputs for Full Name, Mobile Number, Email, City\n- A table that lists all leads with columns: Full Name, Mobile Number, Email, City, Created Date\n- An edit flow that lets a user update an existing lead’s details (no status fields, no calling fields)\n\nUI must remain simple and clean and consistent with the existing theme.",
+      "reqIds": [
+        "REQ-7"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-implement-frontend-data-fetching-and-mutations-for-leads-using-react-query-mirroring-the-existing-entries-pattern-including-query-to-fetch-all-leads-mutation-to-create-a-lead-mutation-to-update-a-lead-handle-loading-and-error-states-clearly-on-the-leads-page-and-ensure-the-leads-list-is-invalidated-refetched-after-create-and-update",
+      "title": "Implement frontend data fetching and mutations for leads using React Query (mirroring the existing entries pattern), including:\n- Query to fetch all leads\n- Mutation to create a lead\n- Mutation to update a lead\n\nHandle loading and error states clearly on the Leads page, and ensure the leads list is invalidated/refetched after create and update.",
+      "reqIds": [
+        "REQ-8"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-add-clear-user-visible-confirmations-english-text-on-the-leads-page-that-lead-creation-succeeded-lead-editing-succeeded-lead-listing-is-working-e-g-an-explicit-empty-state-message-when-there-are-no-leads-confirmations-must-be-visible-in-the-ui-not-only-console-logs",
+      "title": "Add clear, user-visible confirmations (English text) on the Leads page that:\n- Lead creation succeeded\n- Lead editing succeeded\n- Lead listing is working (e.g., an explicit empty-state message when there are no leads)\n\nConfirmations must be visible in the UI (not only console logs).",
+      "reqIds": [
+        "REQ-9"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-maintain-scope-boundaries-while-implementing-lead-management-do-not-add-authentication-or-any-login-logout-ui-do-not-add-roles-or-permissions-do-not-add-calling-features-do-not-add-lead-status-pipeline-fields-do-not-rewrite-or-refactor-unrelated-existing-code-only-make-the-minimal-additions-changes-needed-to-add-lead-management",
+      "title": "Maintain scope boundaries while implementing Lead Management:\n- Do not add authentication or any login/logout UI\n- Do not add roles or permissions\n- Do not add calling features\n- Do not add lead status/pipeline fields\n- Do not rewrite or refactor unrelated existing code (only make the minimal additions/changes needed to add Lead Management)",
+      "reqIds": [
+        "REQ-10"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-update-the-leads-page-edit-flow-ui-to-show-an-editable-calling-section-for-each-lead-including-first-call-status-dropdown-connected-not-connected-callback-required-first-call-date-caller-name-and-call-notes-short-text-keep-the-ui-simple-and-clear",
+      "title": "Update the Leads page edit flow UI to show an editable \"Calling\" section for each lead, including: First Call Status dropdown (Connected, Not Connected, Callback Required), First Call Date, Caller Name, and Call Notes (short text). Keep the UI simple and clear.",
+      "reqIds": [
+        "REQ-14"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-implement-react-query-data-flow-for-saving-calling-workflow-changes-per-lead-including-clear-loading-and-error-handling-and-ensure-the-leads-list-is-refreshed-invalidated-after-a-calling-update-succeeds",
+      "title": "Implement React Query data flow for saving calling workflow changes per lead, including clear loading and error handling, and ensure the leads list is refreshed/invalidated after a calling update succeeds.",
+      "reqIds": [
+        "REQ-15"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-add-a-clear-user-visible-english-confirmation-on-the-leads-page-that-the-calling-workflow-is-fully-functional-end-to-end-view-edit-save-persist-and-add-a-success-confirmation-when-calling-details-are-saved-successfully",
+      "title": "Add a clear, user-visible English confirmation on the Leads page that the Calling Workflow is fully functional end-to-end (view/edit/save/persist) and add a success confirmation when calling details are saved successfully.",
+      "reqIds": [
+        "REQ-16"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-update-the-leads-edit-flow-ui-in-frontend-src-pages-leadspage-tsx-to-include-a-new-clearly-labeled-section-medical-webinar-for-the-currently-edited-lead-in-that-section-render-simple-readable-inputs-for-report-form-sent-yes-no-reports-received-yes-no-medical-review-status-pending-completed-webinar-date-date-input-webinar-attendance-attended-missed-these-fields-must-be-editable-per-lead-and-grouped-under-the-medical-webinar-heading-do-not-mix-them-into-the-calling-workflow-section",
+      "title": "Update the Leads edit flow UI in `frontend/src/pages/LeadsPage.tsx` to include a new clearly labeled section \"Medical & Webinar\" for the currently edited lead.\n\nIn that section, render simple, readable inputs for:\n- Report Form Sent (Yes/No)\n- Reports Received (Yes/No)\n- Medical Review Status (Pending/Completed)\n- Webinar Date (date input)\n- Webinar Attendance (Attended/Missed)\n\nThese fields must be editable per lead and grouped under the \"Medical & Webinar\" heading (do not mix them into the Calling Workflow section).",
+      "reqIds": [
+        "REQ-20"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-implement-the-frontend-data-flow-to-save-medical-webinar-changes-per-lead-using-react-query-following-the-existing-leads-pattern-in-frontend-src-features-leads-useleads-ts-e-g-similar-to-useupdatecallfields-after-a-successful-medical-webinar-save-invalidate-refetch-the-leads-query-so-the-table-and-edit-view-reflect-the-persisted-values",
+      "title": "Implement the frontend data flow to save Medical & Webinar changes per lead using React Query, following the existing leads pattern in `frontend/src/features/leads/useLeads.ts` (e.g., similar to `useUpdateCallFields`).\n\nAfter a successful Medical & Webinar save, invalidate/refetch the `['leads']` query so the table and edit view reflect the persisted values.",
+      "reqIds": [
+        "REQ-21"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-add-clear-user-visible-english-confirmations-on-the-leads-page-that-medical-webinar-tracking-is-fully-functional-end-to-end-view-edit-save-persist-and-add-a-success-confirmation-message-when-medical-webinar-details-are-saved-successfully",
+      "title": "Add clear, user-visible English confirmations on the Leads page that Medical & Webinar tracking is fully functional end-to-end (view, edit, save, persist), and add a success confirmation message when Medical & Webinar details are saved successfully.",
+      "reqIds": [
+        "REQ-22"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-update-the-lead-edit-flow-ui-in-frontend-src-pages-leadspage-tsx-to-include-a-new-clearly-labeled-section-consultancy-payment-for-the-currently-edited-lead-and-render-simple-readable-inputs-for-consultancy-booked-yes-no-slot-date-time-consulting-expert-name-payment-status-paid-pending-payment-amount-default-500-keep-the-ui-simple-and-consistent-with-the-existing-theme-and-do-not-rewrite-or-refactor-unrelated-ui-code",
+      "title": "Update the lead edit flow UI in `frontend/src/pages/LeadsPage.tsx` to include a new clearly labeled section \"Consultancy & Payment\" for the currently edited lead, and render simple readable inputs for:\n- Consultancy Booked (Yes/No)\n- Slot Date & Time\n- Consulting Expert Name\n- Payment Status (Paid/Pending)\n- Payment Amount (default 500)\n\nKeep the UI simple and consistent with the existing theme, and do not rewrite or refactor unrelated UI code.",
+      "reqIds": [
+        "REQ-26"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-implement-react-query-data-flow-for-saving-consultancy-payment-changes-per-lead-in-frontend-src-features-leads-useleads-ts-mirroring-existing-lead-update-hooks-including-clear-loading-and-error-handling-and-invalidate-refetch-the-leads-query-after-a-successful-save-so-the-table-and-edit-view-reflect-persisted-values",
+      "title": "Implement React Query data flow for saving Consultancy & Payment changes per lead (in `frontend/src/features/leads/useLeads.ts`, mirroring existing lead update hooks), including clear loading and error handling, and invalidate/refetch the `['leads']` query after a successful save so the table and edit view reflect persisted values.",
+      "reqIds": [
+        "REQ-27"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-add-clear-user-visible-english-confirmations-on-the-leads-page-that-consultancy-payment-tracking-is-fully-functional-end-to-end-view-edit-save-persist-and-add-a-success-confirmation-message-when-consultancy-payment-details-are-saved-successfully",
+      "title": "Add clear, user-visible English confirmations on the Leads page that Consultancy & Payment tracking is fully functional end-to-end (view, edit, save, persist), and add a success confirmation message when Consultancy & Payment details are saved successfully.",
+      "reqIds": [
+        "REQ-28"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-update-the-lead-edit-flow-ui-in-frontend-src-pages-leadspage-tsx-to-include-a-new-clearly-labeled-section-titled-consultancy-payment-for-the-currently-edited-lead-and-render-simple-readable-editable-inputs-for-consultancy-booked-yes-no-slot-date-time-consulting-expert-name-payment-status-paid-pending-payment-amount-default-500-keep-the-ui-simple-and-consistent-with-existing-sections-and-do-not-rewrite-or-refactor-unrelated-ui-code",
+      "title": "Update the lead edit flow UI in `frontend/src/pages/LeadsPage.tsx` to include a new clearly labeled section titled \"Consultancy & Payment\" for the currently edited lead, and render simple readable editable inputs for:\n- Consultancy Booked (Yes/No)\n- Slot Date & Time\n- Consulting Expert Name\n- Payment Status (Paid/Pending)\n- Payment Amount (default 500)\n\nKeep the UI simple and consistent with existing sections, and do not rewrite or refactor unrelated UI code.",
+      "reqIds": [
+        "REQ-35"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-implement-react-query-data-flow-for-saving-consultancy-payment-changes-per-lead-in-frontend-src-features-leads-useleads-ts-mirroring-existing-lead-update-hooks-e-g-similar-to-useupdatecallfields-including-clear-loading-error-handling-and-invalidate-refetch-the-leads-query-after-a-successful-save-so-the-table-and-edit-view-reflect-persisted-values-also-add-clear-user-visible-english-confirmations-on-the-leads-page-that-consultancy-payment-tracking-is-fully-functional-end-to-end-view-edit-save-persist-and-add-a-success-confirmation-message-when-consultancy-payment-details-are-saved-successfully",
+      "title": "Implement React Query data flow for saving Consultancy & Payment changes per lead in `frontend/src/features/leads/useLeads.ts`, mirroring existing lead update hooks (e.g., similar to `useUpdateCallFields`), including clear loading/error handling, and invalidate/refetch the `['leads']` query after a successful save so the table and edit view reflect persisted values. Also add clear, user-visible English confirmations on the Leads page that Consultancy & Payment tracking is fully functional end-to-end (view, edit, save, persist), and add a success confirmation message when Consultancy & Payment details are saved successfully.",
+      "reqIds": [
+        "REQ-36"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-add-a-new-dashboard-page-route-at-dashboard-in-frontend-src-app-tsx-and-ensure-it-is-rendered-within-the-existing-appshell-layout-do-not-change-the-overall-app-shell-structure",
+      "title": "Add a new Dashboard page route at `/dashboard` in `frontend/src/App.tsx` and ensure it is rendered within the existing AppShell layout (do not change the overall app shell structure).",
+      "reqIds": [
+        "REQ-37"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-add-a-dashboard-navigation-item-to-the-left-sidebar-in-frontend-src-components-appshell-tsx-that-links-to-dashboard-and-is-visible-to-everyone-no-authentication-or-permissions",
+      "title": "Add a Dashboard navigation item to the left sidebar in `frontend/src/components/AppShell.tsx` that links to `/dashboard` and is visible to everyone (no authentication or permissions).",
+      "reqIds": [
+        "REQ-38"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-implement-frontend-src-pages-dashboardpage-tsx-to-display-numeric-only-conversion-counts-computed-from-the-existing-persisted-lead-data-returned-by-the-existing-leads-query-no-charts-total-leads-calls-connected-first-call-status-connected-webinar-attended-consultancy-booked-yes-payments-completed-payment-status-paid",
+      "title": "Implement `frontend/src/pages/DashboardPage.tsx` to display numeric-only conversion counts computed from the existing persisted lead data returned by the existing leads query (no charts): Total Leads; Calls Connected (First Call Status = Connected); Webinar Attended; Consultancy Booked (Yes); Payments Completed (Payment Status = Paid).",
+      "reqIds": [
+        "REQ-39"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-add-clear-user-visible-english-confirmations-and-states-on-the-dashboard-page-indicating-1-the-dashboard-has-loaded-successfully-and-2-the-displayed-counts-update-correctly-whenever-the-underlying-leads-query-updates-refetches",
+      "title": "Add clear, user-visible English confirmations and states on the Dashboard page indicating: (1) the dashboard has loaded successfully, and (2) the displayed counts update correctly whenever the underlying leads query updates/refetches.",
+      "reqIds": [
+        "REQ-40"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-add-an-authentication-gate-so-that-when-there-is-no-authenticated-identity-the-app-shows-a-dedicated-login-screen-instead-of-the-crm-pages-after-successful-login-allow-access-to-the-full-existing-crm-all-routes-pages-without-adding-any-per-page-restrictions-beyond-the-initial-login-gate",
+      "title": "Add an authentication gate so that when there is no authenticated identity, the app shows a dedicated Login screen instead of the CRM pages; after successful login, allow access to the full existing CRM (all routes/pages) without adding any per-page restrictions beyond the initial login gate.",
+      "reqIds": [
+        "REQ-41"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-implement-login-and-logout-ui-using-the-existing-internet-identity-hook-provider-do-not-add-email-password-the-login-flow-must-be-presented-as-continue-with-google-internet-identity-google-only-and-the-logout-flow-must-be-available-when-logged-in",
+      "title": "Implement login and logout UI using the existing Internet Identity hook/provider (do not add email+password). The login flow must be presented as “Continue with Google” (Internet Identity / Google only) and the logout flow must be available when logged in.",
+      "reqIds": [
+        "REQ-42"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-identify-the-logged-in-user-by-their-google-email-and-store-that-email-in-the-browser-session-session-storage-if-the-email-is-not-directly-available-from-the-identity-provider-add-a-minimal-post-login-step-that-prompts-the-user-to-enter-confirm-their-google-email-then-store-it-in-session-storage-clear-it-on-logout",
+      "title": "Identify the logged-in user by their Google email and store that email in the browser session (session storage). If the email is not directly available from the identity provider, add a minimal, post-login step that prompts the user to enter/confirm their Google email, then store it in session storage; clear it on logout.",
+      "reqIds": [
+        "REQ-43"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-add-clear-user-visible-english-confirmations-that-google-login-and-logout-work-correctly-including-success-and-error-states-on-the-login-screen-and-a-visible-logout-success-indicator-when-returning-to-the-login-screen",
+      "title": "Add clear, user-visible English confirmations that Google login and logout work correctly, including success and error states on the login screen and a visible logout success indicator when returning to the login screen.",
+      "reqIds": [
+        "REQ-44"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-update-existing-user-facing-copy-that-claims-authentication-is-out-of-scope-so-it-no-longer-contradicts-the-newly-added-authentication-feature-without-rewriting-unrelated-page-content",
+      "title": "Update existing user-facing copy that claims authentication is out of scope so it no longer contradicts the newly added authentication feature, without rewriting unrelated page content.",
+      "reqIds": [
+        "REQ-45"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-implement-react-query-hooks-new-frontend-feature-module-e-g-frontend-src-features-roles-to-fetch-and-update-the-current-logged-in-user-s-role-using-the-session-email-already-stored-in-sessionstorage",
+      "title": "Implement React Query hooks (new frontend feature module, e.g., `frontend/src/features/roles/*`) to fetch and update the current logged-in user’s role using the session email already stored in sessionStorage.",
+      "reqIds": [
+        "REQ-48"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-display-the-current-user-s-role-in-the-ui-in-a-clearly-visible-location-header-in-frontend-src-components-appshell-tsx-and-or-the-settings-page-using-english-user-facing-text-without-changing-navigation-restricting-access-or-hiding-menus",
+      "title": "Display the current user’s role in the UI in a clearly visible location (header in `frontend/src/components/AppShell.tsx` and/or the Settings page), using English user-facing text, without changing navigation, restricting access, or hiding menus.",
+      "reqIds": [
+        "REQ-49"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-add-a-simple-safe-mode-role-assignment-ui-for-the-currently-logged-in-user-based-on-session-email-that-lets-a-user-select-one-of-the-allowed-roles-and-save-it-to-the-backend-with-clear-english-success-error-confirmation-messages",
+      "title": "Add a simple SAFE MODE role assignment UI for the currently logged-in user (based on session email) that lets a user select one of the allowed roles and save it to the backend, with clear English success/error confirmation messages.",
+      "reqIds": [
+        "REQ-50"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-add-a-new-display-only-page-at-route-admin-users-that-introduces-an-admin-users-section-in-the-existing-crm-ui-without-rewriting-or-refactoring-unrelated-code",
+      "title": "Add a new display-only page at route `/admin-users` that introduces an \"Admin Users\" section in the existing CRM UI, without rewriting or refactoring unrelated code.",
+      "reqIds": [
+        "REQ-51"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-update-frontend-src-app-tsx-to-register-a-new-tanstack-router-route-for-admin-users-and-render-a-new-page-component-e-g-frontend-src-pages-adminuserspage-tsx",
+      "title": "Update `frontend/src/App.tsx` to register a new TanStack Router route for `/admin-users` and render a new page component (e.g., `frontend/src/pages/AdminUsersPage.tsx`).",
+      "reqIds": [
+        "REQ-52"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-update-the-left-sidebar-navigation-in-frontend-src-components-appshell-tsx-to-include-a-new-navigation-item-labeled-admin-users-that-links-to-admin-users-visible-to-everyone-no-permissions-logic",
+      "title": "Update the left sidebar navigation in `frontend/src/components/AppShell.tsx` to include a new navigation item labeled \"Admin Users\" that links to `/admin-users`, visible to everyone (no permissions logic).",
+      "reqIds": [
+        "REQ-53"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-implement-frontend-src-pages-adminuserspage-tsx-as-a-display-only-table-list-showing-columns-email-role-status-data-must-be-static-placeholder-hardcoded-in-the-frontend-with-no-create-edit-delete-actions",
+      "title": "Implement `frontend/src/pages/AdminUsersPage.tsx` as a display-only table/list showing columns: Email, Role, Status. Data must be static/placeholder (hardcoded in the frontend) with no create/edit/delete actions.",
+      "reqIds": [
+        "REQ-54"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-on-the-admin-users-page-include-clear-english-user-facing-text-indicating-the-data-is-placeholder-static-for-now-and-that-this-is-a-display-only-admin-section",
+      "title": "On the Admin Users page, include clear English user-facing text indicating the data is placeholder/static for now and that this is a display-only admin section.",
+      "reqIds": [
+        "REQ-55"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-add-a-new-frontend-react-query-feature-module-to-load-admin-users-from-the-backend-and-to-ensure-the-currently-logged-in-session-email-exists-as-a-superadmin-admin-user-reuse-existing-actor-session-email-patterns-without-changing-the-app-shell-or-authentication-flow",
+      "title": "Add a new frontend React Query feature module to load Admin Users from the backend and to ensure the currently logged-in session email exists as a SuperAdmin Admin User; reuse existing actor + session email patterns without changing the app shell or authentication flow.",
+      "reqIds": [
+        "REQ-58"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-update-frontend-src-pages-adminuserspage-tsx-to-remove-placeholder-static-entries-and-instead-render-the-admin-users-table-from-the-backend-loaded-admin-users-list-include-clear-english-ui-states-for-loading-error-and-empty-list-and-update-the-placeholder-notice-copy-so-it-no-longer-claims-the-list-is-static",
+      "title": "Update `frontend/src/pages/AdminUsersPage.tsx` to remove placeholder/static entries and instead render the Admin Users table from the backend-loaded Admin Users list; include clear English UI states for loading, error, and empty list, and update the placeholder notice copy so it no longer claims the list is static.",
+      "reqIds": [
+        "REQ-59"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-on-the-admin-users-page-automatically-ensure-the-currently-logged-in-session-email-is-present-in-admin-users-storage-as-a-superadmin-active-user-when-the-page-is-visited-without-blocking-access-to-any-page-or-adding-permission-enforcement",
+      "title": "On the Admin Users page, automatically ensure the currently logged-in session email is present in Admin Users storage as a SuperAdmin (Active) user when the page is visited, without blocking access to any page or adding permission enforcement.",
+      "reqIds": [
+        "REQ-60"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-update-the-frontend-admin-users-feature-module-to-include-a-react-query-mutation-hook-for-creating-admin-users-and-invalidate-refetch-the-existing-adminusers-query-after-a-successful-create-so-the-list-updates-immediately",
+      "title": "Update the frontend Admin Users feature module to include a React Query mutation hook for creating Admin Users, and invalidate/refetch the existing `['adminUsers']` query after a successful create so the list updates immediately.",
+      "reqIds": [
+        "REQ-62"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-on-frontend-src-pages-adminuserspage-tsx-add-a-simple-add-user-form-above-the-table-with-fields-email-text-input-and-role-dropdown-using-the-existing-roles-list-and-a-save-add-button-that-creates-the-user-and-shows-clear-english-success-error-loading-feedback",
+      "title": "On `frontend/src/pages/AdminUsersPage.tsx`, add a simple \"Add User\" form above the table with fields: Email (text input) and Role (dropdown using the existing roles list), and a Save/Add button that creates the user and shows clear English success/error/loading feedback.",
+      "reqIds": [
+        "REQ-63"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-maintain-existing-authentication-and-navigation-behavior-do-not-change-the-login-flow-do-not-block-any-pages-and-do-not-add-any-permission-enforcement-logic-for-who-can-see-or-use-the-admin-users-page-or-add-user-form",
+      "title": "Maintain existing authentication and navigation behavior: do not change the login flow, do not block any pages, and do not add any permission enforcement logic for who can see or use the Admin Users page or Add User form.",
+      "reqIds": [
+        "REQ-64"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-add-a-react-query-mutation-hook-in-the-existing-admin-users-feature-module-to-update-an-admin-user-s-status-active-inactive-via-the-backend-actor-and-invalidate-refetch-the-existing-adminusers-query-after-a-successful-status-update-so-the-list-reflects-changes-immediately",
+      "title": "Add a React Query mutation hook in the existing Admin Users feature module to update an Admin User’s Status (Active/Inactive) via the backend actor, and invalidate/refetch the existing ['adminUsers'] query after a successful status update so the list reflects changes immediately.",
+      "reqIds": [
+        "REQ-66"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-update-frontend-src-pages-adminuserspage-tsx-to-allow-toggling-each-admin-user-s-status-between-active-and-inactive-directly-in-the-admin-users-table-saving-the-change-via-the-new-mutation-hook-and-showing-clear-english-loading-success-error-feedback-keep-existing-login-flow-unchanged-and-do-not-block-any-page-or-api",
+      "title": "Update `frontend/src/pages/AdminUsersPage.tsx` to allow toggling each Admin User’s Status between Active and Inactive directly in the Admin Users table, saving the change via the new mutation hook and showing clear English loading/success/error feedback; keep existing login flow unchanged and do not block any page or API.",
+      "reqIds": [
+        "REQ-67"
+      ],
+      "version": 1
+    }
+  ],
+  "new_feature_requests": [
+    {
+      "id": "AR-1",
+      "summary": "Create base CRM web application foundation (simple UI, persistent database, basic navigation layout) with no auth/dashboard/automation/lead logic yet",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-3",
+      "summary": "Implement persistent backend storage in the single Motoko actor to prove data is saved across page reloads and canister upgrades. Provide minimal CRUD for a generic, non-CRM-specific entity (e.g., key/value entries or notes) to avoid introducing lead/call logic.",
+      "reqIds": [
+        "REQ-2"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-4",
+      "summary": "Add Lead Management as core CRM feature: persistent Lead entity with fields Full Name, Mobile Number, Email, City, Created Date (auto) and UI to create, list in table, and edit leads; keep UI simple/clean; no auth/roles/calling/status fields; confirm create/list/edit work",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-5",
+      "summary": "Extend the Motoko backend (single-actor in backend/main.mo) with a persistent Lead entity and CRUD APIs while keeping the existing Entry APIs unchanged.\n\nLead fields must be:\n- Full Name\n- Mobile Number\n- Email\n- City\n- Created Date (auto-generated by the backend at creation time)\n\nBackend must support:\n- Create a new lead\n- List all leads\n- Update an existing lead’s details\n\nBecause editing requires stable identification, each lead must have a backend-generated unique Lead ID that the frontend can use for updates. Created Date must not be editable and must remain the original creation timestamp/date.",
+      "reqIds": [
+        "REQ-6"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-6",
+      "summary": "Add per-lead Calling Workflow: calling fields (First Call Status dropdown: Connected/Not Connected/Callback Required, First Call Date, Caller Name, Call Notes) editable in the lead edit view, persisted in the database; keep UI simple/clear; no automation/permissions/validation complexity; include clear user-visible confirmation that calling workflow works end-to-end",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-7",
+      "summary": "Extend the backend Lead data model to persist per-lead Calling Workflow fields: First Call Status (Connected | Not Connected | Callback Required), First Call Date, Caller Name, and Call Notes.",
+      "reqIds": [
+        "REQ-11"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-8",
+      "summary": "Add backend API support to edit calling fields for an existing lead without adding automation, permissions, or complex validation.",
+      "reqIds": [
+        "REQ-12"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-9",
+      "summary": "Add a conditional Motoko state migration so upgrading an already-deployed canister with existing leads does not lose data and assigns sensible default values for the new calling fields on existing leads.",
+      "reqIds": [
+        "REQ-13"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-10",
+      "summary": "Add per-lead Medical Report + Webinar Tracking fields (grouped under a 'Medical & Webinar' section) editable in lead edit view; keep UI simple/readable; no file upload/automation/permissions; persist all data; include clear user-visible confirmation that this tracking works end-to-end",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-11",
+      "summary": "Extend backend Lead data model to persist Medical Report fields: Report Form Sent (Yes/No), Reports Received (Yes/No), Medical Review Status (Pending/Completed)",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-12",
+      "summary": "Extend backend Lead data model to persist Webinar fields: Webinar Date and Webinar Attendance (Attended/Missed)",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-13",
+      "summary": "Add backend API support to edit Medical & Webinar tracking fields for an existing lead without adding automation, permissions, file upload, or complex validation",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-14",
+      "summary": "Add a conditional Motoko state migration so upgrading an already-deployed canister with existing leads does not lose data and assigns sensible default values for the new Medical & Webinar fields on existing leads",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-15",
+      "summary": "Extend the backend Lead data model in `backend/main.mo` to persist Medical Report and Webinar Tracking fields for every lead, without rewriting or refactoring unrelated code.\n\nMedical Report fields:\n- Report Form Sent (Yes/No)\n- Reports Received (Yes/No)\n- Medical Review Status (Pending/Completed)\n\nWebinar fields:\n- Webinar Date\n- Webinar Attendance (Attended/Missed)\n\nAll fields must be stored in persistent canister state and returned in `getLead` / `getAllLeads` results.",
+      "reqIds": [
+        "REQ-17"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-16",
+      "summary": "Add backend API support in `backend/main.mo` to edit Medical Report + Webinar Tracking fields for an existing lead, without adding automation, permissions, file uploads, or complex validation.\n\nThis API must update only the Medical & Webinar fields for the specified lead ID and preserve all other lead fields (lead info + calling workflow + created date).",
+      "reqIds": [
+        "REQ-18"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-17",
+      "summary": "Add a conditional Motoko state migration for already-deployed canisters with existing leads so upgrading does not lose data and assigns sensible default values for the new Medical Report + Webinar fields on existing lead records.",
+      "reqIds": [
+        "REQ-19"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-18",
+      "summary": "Add per-lead Consultancy & Payment Tracking fields (grouped under a 'Consultancy & Payment' section) editable in lead edit view; keep UI simple/consistent; persist all data; no payment gateway/automation/permissions; include clear user-visible confirmation that this tracking works end-to-end",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-19",
+      "summary": "Extend backend Lead data model to persist Consultancy fields: Consultancy Booked (Yes/No), Slot Date & Time, Consulting Expert Name",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-20",
+      "summary": "Extend backend Lead data model to persist Payment fields: Payment Status (Paid/Pending) and Payment Amount (default 500)",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-21",
+      "summary": "Add backend API support to edit Consultancy & Payment tracking fields for an existing lead without adding payment gateway integration, automation, permissions, file uploads, or complex validation; preserve all other lead fields",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-22",
+      "summary": "Add a conditional Motoko state migration so upgrading an already-deployed canister with existing leads does not lose data and assigns sensible default values for the new Consultancy & Payment fields (including default Payment Amount = 500)",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-23",
+      "summary": "Update the Leads edit flow UI to include a new clearly labeled section 'Consultancy & Payment' for the currently edited lead with editable inputs: Consultancy Booked (Yes/No), Slot Date & Time, Consulting Expert Name, Payment Status (Paid/Pending), Payment Amount (default 500); keep UI simple and consistent; do not rewrite/refactor",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-24",
+      "summary": "Implement React Query data flow to save Consultancy & Payment changes per lead, including clear loading/error handling and invalidating/refetching the ['leads'] query after successful save",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-25",
+      "summary": "Add clear user-visible English confirmations on the Leads page that Consultancy & Payment tracking is fully functional end-to-end (view, edit, save, persist), and add a success confirmation message when Consultancy & Payment details are saved successfully",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-26",
+      "summary": "Extend the backend Lead data model in `backend/main.mo` to persist Consultancy & Payment tracking fields for every lead, without rewriting or refactoring unrelated code.\n\nAdd these fields (persisted and returned by `getLead` / `getAllLeads`):\n- Consultancy Booked (Yes/No)\n- Slot Date & Time\n- Consulting Expert Name\n- Payment Status (Paid/Pending)\n- Payment Amount (default 500)",
+      "reqIds": [
+        "REQ-23"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-27",
+      "summary": "Add backend API support in `backend/main.mo` to update only the Consultancy & Payment fields for an existing lead (by lead ID), while preserving all other lead fields (lead info, created date, calling workflow, medical report, webinar tracking).",
+      "reqIds": [
+        "REQ-24"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-28",
+      "summary": "Add a conditional Motoko state migration (per the project migration policy) so upgrading an already-deployed canister with existing leads does not lose data and assigns default values for the new Consultancy & Payment fields on existing lead records (including default Payment Amount = 500).",
+      "reqIds": [
+        "REQ-25"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-29",
+      "summary": "Retry deployment using the currently generated frontend + backend code exactly as-is, so the app becomes live without regenerating code, modifying features, or reinstalling/resetting any canister state (persistent storage must be preserved).",
+      "reqIds": [
+        "REQ-29"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-30",
+      "summary": "Identify and resolve the specific deployment failure from the previous attempt by re-running the deployment with verbose logs, capturing the exact failing step and error output, and applying only deployment-configuration/environment fixes required to complete deployment (no application feature/code changes).",
+      "reqIds": [
+        "REQ-30"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-31",
+      "summary": "After successful deployment, verify that existing persisted data remains intact by loading the live app and confirming previously created records (e.g., entries and/or leads) are still present.",
+      "reqIds": [
+        "REQ-31"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-32",
+      "summary": "Extend the persistent Lead data model in `backend/main.mo` to include Consultancy & Payment tracking fields for every lead, persisted in canister state and returned in `getLead` and `getAllLeads` results:\n- Consultancy Booked (Yes/No)\n- Slot Date & Time\n- Consulting Expert Name\n- Payment Status (Paid/Pending)\n- Payment Amount (default 500)",
+      "reqIds": [
+        "REQ-32"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-33",
+      "summary": "Add backend API support in `backend/main.mo` to update only the Consultancy & Payment fields for an existing lead (by lead ID), while preserving all other lead fields (lead info, created date, calling workflow, medical report, webinar tracking).",
+      "reqIds": [
+        "REQ-33"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-34",
+      "summary": "Add a conditional Motoko state migration (per the project migration policy) so upgrading an already-deployed canister with existing leads does not lose data and assigns default values for the new Consultancy & Payment fields on existing lead records (including default Payment Amount = 500).",
+      "reqIds": [
+        "REQ-34"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-35",
+      "summary": "Add a Dashboard page that displays numeric conversion counts computed from existing persisted lead data (no charts): Total Leads; Calls Connected (First Call Status = Connected); Webinar Attended; Consultancy Booked (Yes); Payments Completed (Payment Status = Paid). Dashboard visible to everyone with no authentication/permissions. Include clear user-visible confirmation when the dashboard loads and counts update correctly.",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-36",
+      "summary": "Add authentication using Google login/logout only (no email+password): show login screen when logged out, identify user by Google email, store logged-in email in session, and allow full CRM access after login; keep implementation simple and safe; no roles/permissions and no page-level restrictions after login; include clear UI confirmations that login/logout work correctly.",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-37",
+      "summary": "Add non-blocking user roles (SAFE MODE): define roles (SuperAdmin, ProgramManager, CallingExecutive, MedicalTeam, ConsultingExpert); associate a role to the logged-in user by Google email; persist role mapping in the database; display current user's role in UI (header or settings); do not restrict access, hide menus, or block backend API calls; role enforcement out of scope for now",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-38",
+      "summary": "Extend the Motoko backend canister (`backend/main.mo`, single-actor) to support persistent user roles in SAFE MODE by defining the role set {SuperAdmin, ProgramManager, CallingExecutive, MedicalTeam, ConsultingExpert} and storing a mapping of user email -> role in persistent canister state.",
+      "reqIds": [
+        "REQ-46"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-39",
+      "summary": "Add backend APIs in `backend/main.mo` to (1) get the role for a given email, and (2) set/update the role for a given email, without enforcing any authorization rules (SAFE MODE).",
+      "reqIds": [
+        "REQ-47"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-40",
+      "summary": "Add a simple Admin Users page (display-only) in the UI showing a static/placeholder list with columns Email, Role, Status; no create/edit/delete actions; no permissions enforcement; no authentication changes; extend existing CRM without rewrite/refactor",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-41",
+      "summary": "Convert Admin Users page from placeholder/static data to real persisted admin users: store AdminUser records in database (Email, Role, Status Active/Inactive), automatically upsert the currently logged-in Google email as SuperAdmin if not present, and display Admin Users list from the database; no passwords, no permission enforcement, no page blocking, and keep all existing pages accessible",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-42",
+      "summary": "Extend the Motoko backend (`backend/main.mo`, single-actor) with persistent storage for Admin Users, stored in canister state, with fields: Email, Role, and Status (Active/Inactive).",
+      "reqIds": [
+        "REQ-56"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-43",
+      "summary": "Add backend APIs in `backend/main.mo` to (1) list all Admin Users from storage and (2) ensure a given email exists as an Admin User with Role=SuperAdmin and Status=Active if it is not already present (no permission enforcement).",
+      "reqIds": [
+        "REQ-57"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-44",
+      "summary": "Add Admin Users creation UI: on the Admin Users page, provide an 'Add User' form (Email + Role dropdown) to create a new Admin User persisted to the database with Status=Active, and refresh the list immediately; no passwords, no permission enforcement, no page blocking, and do not change the login flow.",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-45",
+      "summary": "Extend the Motoko backend in `backend/main.mo` to support creating a new Admin User record in persistent storage (no passwords), with inputs: Email and Role, and with Status always set to Active when created via this flow.",
+      "reqIds": [
+        "REQ-61"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-46",
+      "summary": "Add Admin User lifecycle management: on Admin Users list allow SuperAdmin to toggle each user Status Active/Inactive; persist status changes to database and reflect immediately in list; SAFE MODE only—do not block login/pages/APIs and do not enforce permissions; no rewrite/refactor.",
+      "reqIds": [],
+      "status": "pending"
+    },
+    {
+      "id": "AR-47",
+      "summary": "Extend the Motoko backend admin-users APIs to support updating an existing Admin User’s Status (Active/Inactive) and persist the change in canister state, without adding any authorization/permission enforcement.",
+      "reqIds": [
+        "REQ-65"
+      ],
+      "status": "pending"
+    }
+  ],
+  "projectName": "Foundation-layer Internal CRM: persistent storage + basic navigation shell",
+  "clarification_mode": "instant",
+  "clarification_rounds": 0
+}

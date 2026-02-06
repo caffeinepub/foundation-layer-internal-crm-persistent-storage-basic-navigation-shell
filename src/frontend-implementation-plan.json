@@ -1,0 +1,47 @@
+{
+  "kind": "implementation_plan",
+  "version": "1.0",
+  "title": "Admin Users status toggle (Active/Inactive) with immediate refresh",
+  "requirements": [
+    {
+      "id": "REQ-66",
+      "summary": "Add a React Query mutation hook to update an Admin User’s status (Active/Inactive) via the backend actor and refresh the admin users list immediately after success.",
+      "acceptanceCriteria": [
+        "A new hook (in the existing `frontend/src/features/adminUsers/useAdminUsers.ts` module) calls the backend status-update API and handles the 'actor not initialized' case consistently with existing hooks.",
+        "On success, the hook invalidates/refetches `['adminUsers']` so the table updates immediately.",
+        "On error, the hook exposes the error for UI display (no console-only feedback)."
+      ],
+      "file_operations": [
+        {
+          "path": "frontend/src/features/adminUsers/useAdminUsers.ts",
+          "operation": "modify",
+          "description": "Add a new React Query mutation hook (e.g., `useUpdateAdminUserStatus`) that calls the backend actor capability to update an admin user’s status (Active/Inactive), throws an English error when the actor is not initialized (consistent with existing mutations), and invalidates/refetches the existing ['adminUsers'] query on success. Ensure the mutation returns/exposes errors to the caller for in-page UI display."
+        },
+        {
+          "path": "frontend/src/features/adminUsers/index.ts",
+          "operation": "modify",
+          "description": "Export the new `useUpdateAdminUserStatus` hook from the admin users feature barrel so `AdminUsersPage.tsx` can import it without changing unrelated module structure."
+        }
+      ]
+    },
+    {
+      "id": "REQ-67",
+      "summary": "Update the Admin Users page to let users toggle each Admin User’s status in-table with clear loading/success/error feedback and a notice that status does not affect access.",
+      "acceptanceCriteria": [
+        "Each row in the Admin Users table includes a simple, clear UI control to change status (Active/Inactive).",
+        "When a status change is submitted, the UI shows a loading state for that action (e.g., disabled control and/or spinner) until the mutation completes.",
+        "On success, the UI shows an English confirmation message (e.g., “Status updated successfully.”) and the table reflects the persisted status immediately after the query refresh.",
+        "On failure, the UI shows an English error message in-page (not only console logs).",
+        "The page includes clear English text indicating status is for future use only and does not affect access (login/pages/APIs remain unaffected).",
+        "No new permission enforcement is introduced (do not block or restrict toggling based on role in a way that affects access to any page/API)."
+      ],
+      "file_operations": [
+        {
+          "path": "frontend/src/pages/AdminUsersPage.tsx",
+          "operation": "modify",
+          "description": "Add an in-table status control per admin user row (use existing shadcn/ui building blocks already used on the page, such as Select/Badge/Button patterns). Wire it to the new `useUpdateAdminUserStatus` mutation hook. Show per-row loading (disable the control and show an inline loading indicator for the row being updated), show a clear English in-page success message (e.g., “Status updated successfully.”), and show a clear English in-page error message using the mutation’s exposed error. Ensure the list updates immediately via the existing ['adminUsers'] query invalidation/refetch. Add a clear English notice (similar to existing SAFE MODE messaging elsewhere) stating status is for future use only and does not affect login or access to any page/API, and do not add any role-based gating or permission enforcement for the toggle. Verify the component's usage instructions before implementing."
+        }
+      ]
+    }
+  ]
+}

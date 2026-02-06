@@ -1,0 +1,42 @@
+{
+  "kind": "spec_vs_diff_report",
+  "version": "1.0",
+  "generatedAt": "2026-02-06T22:00:38.725Z",
+  "summary": "Frontend adds a React Query mutation hook to call `actor.updateAdminUserStatus` and invalidate `['adminUsers']`, and AdminUsersPage introduces toggle-handling logic with a per-email updating state and a success message. The backend diff is truncated before any admin-user API implementations, so the presence/behavior of the required new backend method cannot be verified from the provided excerpt. AdminUsersPage logic shown does not include any in-page error message state for failed status updates, and the required “future use only” explanatory text is not visible in the truncated page excerpt.",
+  "missing_requirements": [
+    {
+      "id": "REQ-65",
+      "requirement": "Extend the Motoko backend admin-users APIs to support updating an existing Admin User’s Status (Active/Inactive) and persist the change in canister state, without adding any authorization/permission enforcement.",
+      "reason": "The backend file excerpt is truncated before the Admin User APIs; the diff summary does not show the new `updateAdminUserStatus` method implementation, the persistence behavior, or the required trap on unknown email.",
+      "evidence": [
+        "backend/main.mo (truncated, Admin User + Role APIs section not shown)"
+      ]
+    },
+    {
+      "id": "REQ-67",
+      "requirement": "On failure, the UI shows an English error message in-page (not only console logs).",
+      "reason": "In the shown `handleStatusToggle` implementation, `onError` only clears `updatingEmail` and does not set any error state/message for rendering; no other in-page error UI for status-update failures is visible in the provided excerpt.",
+      "evidence": [
+        "frontend/src/pages/AdminUsersPage.tsx (truncated)"
+      ]
+    },
+    {
+      "id": "REQ-67",
+      "requirement": "The page includes clear English text indicating status is for future use only and does not affect access (login/pages/APIs remain unaffected).",
+      "reason": "The provided AdminUsersPage excerpt is truncated and does not show any such explanatory text; cannot verify it was added.",
+      "evidence": [
+        "frontend/src/pages/AdminUsersPage.tsx (truncated)"
+      ]
+    }
+  ],
+  "hallucinated_features": [],
+  "confidence": 0.58,
+  "changed_files": [
+    "backend/main.mo",
+    "frontend-file-summaries.txt",
+    "frontend/src/features/adminUsers/index.ts",
+    "frontend/src/features/adminUsers/useAdminUsers.ts",
+    "frontend/src/pages/AdminUsersPage.tsx",
+    "project_state.json"
+  ]
+}

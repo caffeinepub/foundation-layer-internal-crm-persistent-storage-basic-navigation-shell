@@ -1,0 +1,64 @@
+{
+  "kind": "coverage_report",
+  "version": "1.0",
+  "generatedAt": "2026-02-06T22:00:38.729Z",
+  "sources": {
+    "buildRequest": true,
+    "implementationPlan": true
+  },
+  "requirements": {
+    "total": 3,
+    "implemented": 2,
+    "items": [
+      {
+        "id": "REQ-65",
+        "summary": "Extend the Motoko backend admin-users APIs to support updating an existing Admin User’s Status (Active/Inactive) and persist the change in canister state, without adding any authorization/permission enforcement.",
+        "status": "unknown",
+        "plannedFiles": [],
+        "matchedFiles": []
+      },
+      {
+        "id": "REQ-66",
+        "summary": "Add a React Query mutation hook in the existing Admin Users feature module to update an Admin User’s Status (Active/Inactive) via the backend actor, and invalidate/refetch the existing ['adminUsers'] query after a successful status update so the list reflects changes immediately.",
+        "status": "implemented",
+        "plannedFiles": [
+          "frontend/src/features/adminUsers/useAdminUsers.ts",
+          "frontend/src/features/adminUsers/index.ts"
+        ],
+        "matchedFiles": [
+          "frontend/src/features/adminUsers/useAdminUsers.ts",
+          "frontend/src/features/adminUsers/index.ts"
+        ]
+      },
+      {
+        "id": "REQ-67",
+        "summary": "Update `frontend/src/pages/AdminUsersPage.tsx` to allow toggling each Admin User’s Status between Active and Inactive directly in the Admin Users table, saving the change via the new mutation hook and showing clear English loading/success/error feedback; keep existing login flow unchanged and do not block any page or API.",
+        "status": "implemented",
+        "plannedFiles": [
+          "frontend/src/pages/AdminUsersPage.tsx"
+        ],
+        "matchedFiles": [
+          "frontend/src/pages/AdminUsersPage.tsx"
+        ]
+      }
+    ]
+  },
+  "changedFiles": [
+    "backend/main.mo",
+    "build-request.json",
+    "feature_evidence.json",
+    "frontend-file-summaries.txt",
+    "frontend-implementation-plan.json",
+    "frontend/src/backend.d.ts",
+    "frontend/src/backend.ts",
+    "frontend/src/declarations/backend.did.d.ts",
+    "frontend/src/declarations/backend.did.js",
+    "frontend/src/features/adminUsers/index.ts",
+    "frontend/src/features/adminUsers/useAdminUsers.ts",
+    "frontend/src/pages/AdminUsersPage.tsx",
+    "project_state.json",
+    "scratch/component-selection.json",
+    "spec.md",
+    "spec_vs_diff_report.json"
+  ]
+}
